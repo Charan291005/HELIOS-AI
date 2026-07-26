@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { LayoutDashboard, Activity, Box, Settings, Users, Hexagon, Brain, Map, Server, TrendingUp, Lightbulb, History } from "lucide-react";
+import { LayoutDashboard, Activity, Settings, Users, Hexagon, Brain, Map, Server, TrendingUp, Lightbulb, History } from "lucide-react";
 import { cn } from "../../lib/utils";
 
 const navigation = [
@@ -10,10 +10,7 @@ const navigation = [
   { name: "Digital Twin", href: "/digital-twin", icon: Map },
   { name: "Architecture", href: "/architecture", icon: Server },
   { name: "Analytics", href: "/analytics", icon: TrendingUp },
-  { name: "Subsystems", href: "#", icon: Box },
-  { name: "Diagnostics", href: "/health", icon: Activity },
-  { name: "Access Control", href: "#", icon: Users },
-  { name: "Settings", href: "#", icon: Settings },
+  { name: "Subsystems & Health", href: "/health", icon: Activity },
 ];
 
 export function Sidebar() {

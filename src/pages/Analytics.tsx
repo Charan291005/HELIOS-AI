@@ -5,31 +5,8 @@ import {
 import { 
   TrendingDown, TrendingUp, Zap, Leaf, DollarSign, Calendar, FileText, CheckCircle2
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "../components/ui/Card";
-import { Badge } from "../components/ui/Badge";
 import { cn } from "../lib/utils";
-
-// --- Mock Data ---
-
-const MATRIX_DATA = [
-  { metric: "Energy Consumption (kWh)", baseline: 142500, helios: 110500, diff: -32000, pct: -22.4, goodIsNegative: true },
-  { metric: "Comfort Score (0-100)", baseline: 82.5, helios: 96.2, diff: 13.7, pct: 16.6, goodIsNegative: false },
-  { metric: "Carbon Emissions (Tons)", baseline: 64.2, helios: 46.0, diff: -18.2, pct: -28.3, goodIsNegative: true },
-  { metric: "Electricity Cost ($)", baseline: 24500, helios: 15960, diff: -8540, pct: -34.8, goodIsNegative: true },
-  { metric: "HVAC Runtime (Hours)", baseline: 720, helios: 580, diff: -140, pct: -19.4, goodIsNegative: true },
-  { metric: "Peak Demand (kW)", baseline: 1250, helios: 890, diff: -360, pct: -28.8, goodIsNegative: true },
-  { metric: "PMV (Average)", baseline: 1.4, helios: 0.2, diff: -1.2, pct: -85.7, goodIsNegative: true }, // Closer to 0 is better, but magnitude reduction is good
-  { metric: "Occupancy (Pax-Hours)", baseline: 45000, helios: 45000, diff: 0, pct: 0.0, goodIsNegative: false },
-  { metric: "Prediction Accuracy (%)", baseline: 65.0, helios: 94.5, diff: 29.5, pct: 45.3, goodIsNegative: false },
-];
-
-const trendData = [
-  { day: '1', savings: 120 }, { day: '2', savings: 135 }, { day: '3', savings: 110 },
-  { day: '4', savings: 180 }, { day: '5', savings: 210 }, { day: '6', savings: 190 },
-  { day: '7', savings: 240 }, { day: '8', savings: 230 }, { day: '9', savings: 280 },
-  { day: '10', savings: 310 }, { day: '11', savings: 290 }, { day: '12', savings: 350 },
-  { day: '13', savings: 380 }, { day: '14', savings: 340 }, { day: '15', savings: 410 },
-];
+import { useSimulation } from "../context/SimulationContext";
 
 const fadeUp = (delay: number) => ({
   initial: { opacity: 0, y: 12 },
@@ -42,55 +19,63 @@ const formatNumber = (num: number) => {
 };
 
 export function Analytics() {
+  const { matrixData, trendData } = useSimulation();
+
   return (
-    <div className="p-5 lg:p-6 space-y-6 max-w-[1600px] mx-auto pb-16">
+    <div className="p-5 lg:p-6 space-y-6 max-w-[1600px] mx-auto pb-16 selection:bg-sky-500/30">
       
       {/* Page Header */}
-      <div className="page-header">
+      <motion.div {...fadeUp(0)} className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shrink-0">
         <div>
-          <h1>Executive Report</h1>
-          <p>Comprehensive ROI and performance benchmarking (Baseline vs Helios AI).</p>
+          <h1 className="text-2xl font-bold text-white tracking-tight mb-1">Executive Report</h1>
+          <p className="text-sm text-white/50">Comprehensive ROI and performance benchmarking (Baseline vs Helios AI).</p>
         </div>
         <div className="flex items-center gap-3">
-          <Badge variant="outline" className="border-accent/30 text-accent px-2.5 py-1">
-            <FileText className="h-3 w-3 mr-1.5 inline" strokeWidth={2} />
+          <div className="flex items-center text-xs font-semibold rounded-md border border-sky-400/30 text-sky-400 px-3 py-1.5 bg-sky-400/5 shadow-sm">
+            <FileText className="h-3.5 w-3.5 mr-1.5 inline" strokeWidth={2} />
             Generated Today
-          </Badge>
-          <div className="flex items-center gap-1.5 bg-surface px-3 py-1.5 rounded-lg border border-white/[0.06]">
-            <Calendar className="h-3.5 w-3.5 text-text-muted" strokeWidth={1.8} />
-            <span className="text-xs font-medium text-white">Trailing 30 Days</span>
+          </div>
+          <div className="flex items-center gap-1.5 bg-[#181F2B] px-3.5 py-1.5 rounded-full border border-white/5 shadow-sm">
+            <Calendar className="h-4 w-4 text-white/40" strokeWidth={1.8} />
+            <span className="text-xs font-semibold text-white/70">Trailing 30 Days</span>
           </div>
         </div>
-      </div>
+      </motion.div>
 
       {/* Measurable Savings Banner */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {[
-          { title: "Total Energy Saved", value: "32,000 kWh", sub: "22.4% reduction", icon: Zap, color: "text-accent" },
-          { title: "Total Cost Avoided", value: "$8,540.00", sub: "Month-to-date", icon: DollarSign, color: "text-success" },
-          { title: "Carbon Reduced", value: "18.2 Tons", sub: "Scope 2 Emissions", icon: Leaf, color: "text-success" }
+          { title: "Total Energy Saved", value: "32,000", unit: "kWh", sub: "22.4% reduction", icon: Zap, color: "text-amber-400", bgGlow: "from-amber-400/5", shadowGlow: "shadow-[0_0_15px_#FCD34D]" },
+          { title: "Total Cost Avoided", value: "₹7,08,820", unit: ".00", sub: "Month-to-date", icon: DollarSign, color: "text-emerald-400", bgGlow: "from-emerald-400/5", shadowGlow: "shadow-[0_0_15px_#34D399]" },
+          { title: "Carbon Reduced", value: "18.2", unit: "Tons", sub: "Scope 2 Emissions", icon: Leaf, color: "text-emerald-400", bgGlow: "from-emerald-400/5", shadowGlow: "shadow-[0_0_15px_#34D399]" }
         ].map((metric, idx) => (
-          <motion.div key={idx} {...fadeUp(idx * 0.08)}>
-            <Card className="relative overflow-hidden border-white/[0.08]">
-              <div className="absolute -right-4 -top-4 opacity-[0.02]">
-                <metric.icon className="w-32 h-32" />
+          <motion.div key={idx} {...fadeUp(0.1 + (idx * 0.1))} className="h-full">
+            <div className="bg-[#181F2B] rounded-2xl border border-white/[0.05] shadow-[0_8px_30px_rgb(0,0,0,0.4)] overflow-hidden relative group hover:border-white/10 transition-all duration-300 h-full">
+              <div className={cn("absolute inset-0 bg-gradient-to-br to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500", metric.bgGlow)} />
+              <div className="absolute -right-4 -top-4 opacity-[0.03] group-hover:opacity-[0.05] transition-opacity">
+                <metric.icon className={cn("w-32 h-32", metric.color)} />
               </div>
-              <CardContent className="p-5">
-                <div className="flex items-center gap-3.5 mb-4">
-                  <div className={cn("p-2.5 rounded-lg bg-white/[0.03] border border-white/[0.06] shadow-inner", metric.color)}>
-                    <metric.icon className="w-5 h-5" strokeWidth={2} />
+              
+              <div className="p-6 relative z-10 flex flex-col h-full justify-between">
+                <div>
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className={cn("p-2.5 rounded-xl bg-black/20 border border-white/5 shadow-inner", metric.color)}>
+                      <metric.icon className="w-5 h-5" strokeWidth={2} />
+                    </div>
+                    <p className="text-xs font-semibold text-white/50 uppercase tracking-widest">{metric.title}</p>
                   </div>
-                  <div>
-                    <p className="text-[11px] font-semibold text-text-muted uppercase tracking-widest">{metric.title}</p>
-                    <h3 className="text-3xl font-bold text-white tracking-tight font-mono mt-0.5">{metric.value}</h3>
+                  <div className="flex items-baseline gap-1 mt-2">
+                    <h3 className="text-4xl font-bold text-white tracking-tighter">{metric.value}</h3>
+                    <span className="text-sm font-medium text-white/50">{metric.unit}</span>
                   </div>
                 </div>
-                <div className="flex items-center text-xs">
-                  <TrendingDown className={cn("w-3.5 h-3.5 mr-1.5", metric.color)} strokeWidth={2} />
-                  <span className={cn("font-medium", metric.color)}>{metric.sub}</span>
+                
+                <div className="flex items-center text-[11px] mt-6 font-bold bg-white/5 w-fit px-2.5 py-1 rounded-md border border-white/5 shadow-sm">
+                  <TrendingDown className={cn("w-3.5 h-3.5 mr-1.5", metric.color)} strokeWidth={2.5} />
+                  <span className={metric.color}>{metric.sub}</span>
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+            </div>
           </motion.div>
         ))}
       </div>
@@ -99,55 +84,52 @@ export function Analytics() {
         
         {/* Left/Main: Comparison Matrix */}
         <div className="lg:col-span-2">
-          <motion.div {...fadeUp(0.25)} className="h-full">
-            <Card className="h-full border-white/[0.08] shadow-lg">
-              <CardHeader className="border-b border-white/[0.06] bg-surface/50 pb-4">
-                <CardTitle className="text-lg">Performance Matrix</CardTitle>
-                <CardDescription>Direct comparison of unoptimized state vs AI autonomous control.</CardDescription>
-              </CardHeader>
-              <CardContent className="p-0">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm text-left">
-                    <thead className="text-xs uppercase bg-white/[0.02] border-b border-white/[0.06] text-text-muted tracking-wider font-semibold">
-                      <tr>
-                        <th className="px-5 py-3.5">Metric</th>
-                        <th className="px-5 py-3.5 text-right">Baseline</th>
-                        <th className="px-5 py-3.5 text-right text-white">Helios AI</th>
-                        <th className="px-5 py-3.5 text-right">Difference</th>
-                        <th className="px-5 py-3.5 text-right">Impact</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/[0.04]">
-                      {MATRIX_DATA.map((row, i) => {
-                        // Determine if the pct change is "good" or "bad"
-                        let isPositiveImpact = false;
-                        if (row.goodIsNegative && row.pct < 0) isPositiveImpact = true;
-                        if (!row.goodIsNegative && row.pct > 0) isPositiveImpact = true;
-                        const isNeutral = row.pct === 0;
+          <motion.div {...fadeUp(0.4)} className="h-full">
+            <div className="bg-[#181F2B] rounded-2xl border border-white/[0.05] shadow-[0_8px_30px_rgb(0,0,0,0.4)] overflow-hidden h-full">
+              <div className="bg-[#1A2235] border-b border-white/[0.04] p-5">
+                <h2 className="text-base font-bold text-white tracking-tight">Performance Matrix</h2>
+                <p className="text-xs text-white/50 mt-1">Direct comparison of unoptimized state vs AI autonomous control.</p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm text-left">
+                  <thead className="text-[11px] uppercase bg-black/20 border-b border-white/[0.04] text-white/50 tracking-widest font-semibold">
+                    <tr>
+                      <th className="px-6 py-4">Metric</th>
+                      <th className="px-6 py-4 text-right">Baseline</th>
+                      <th className="px-6 py-4 text-right text-white">Helios AI</th>
+                      <th className="px-6 py-4 text-right">Difference</th>
+                      <th className="px-6 py-4 text-right">Impact</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.02]">
+                    {matrixData.map((item, i) => {
+                      let isPositiveImpact = false;
+                      if (item.goodIsNegative && item.pct < 0) isPositiveImpact = true;
+                      if (!item.goodIsNegative && item.pct > 0) isPositiveImpact = true;
+                      const isNeutral = item.pct === 0;
 
-                        const impactColor = isNeutral ? "text-text-muted" : (isPositiveImpact ? "text-success" : "text-danger");
-                        const ImpactIcon = isNeutral ? null : (row.pct > 0 ? TrendingUp : TrendingDown);
+                      const impactColor = isNeutral ? "text-white/40" : (isPositiveImpact ? "text-emerald-400" : "text-rose-500");
+                      const ImpactIcon = isNeutral ? null : (item.pct > 0 ? TrendingUp : TrendingDown);
 
-                        return (
-                          <tr key={i} className="hover:bg-white/[0.02] transition-colors">
-                            <td className="px-5 py-3.5 font-medium text-white/90">{row.metric}</td>
-                            <td className="px-5 py-3.5 text-right font-mono text-text-muted">{formatNumber(row.baseline)}</td>
-                            <td className="px-5 py-3.5 text-right font-mono text-accent font-medium bg-accent/[0.02]">{formatNumber(row.helios)}</td>
-                            <td className="px-5 py-3.5 text-right font-mono text-white/80">
-                              {row.diff > 0 ? '+' : ''}{formatNumber(row.diff)}
-                            </td>
-                            <td className={cn("px-5 py-3.5 text-right font-mono font-bold flex items-center justify-end gap-1.5", impactColor)}>
-                              {ImpactIcon && <ImpactIcon className="w-3.5 h-3.5" />}
-                              {row.pct > 0 ? '+' : ''}{row.pct.toFixed(1)}%
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </CardContent>
-            </Card>
+                      return (
+                        <tr key={i} className="hover:bg-white/[0.02] transition-colors group">
+                          <td className="px-6 py-4 font-medium text-white/80 group-hover:text-white transition-colors">{item.metric}</td>
+                          <td className="px-6 py-4 text-right font-mono text-white/40">{formatNumber(item.baseline)}</td>
+                          <td className="px-6 py-4 text-right font-mono text-amber-400 font-bold bg-amber-400/[0.02] group-hover:bg-amber-400/[0.05] transition-colors">{formatNumber(item.helios)}</td>
+                          <td className="px-6 py-4 text-right font-mono text-white/70">
+                            {item.diff > 0 ? '+' : ''}{formatNumber(item.diff)}
+                          </td>
+                          <td className={cn("px-6 py-4 text-right font-mono font-bold flex items-center justify-end gap-1.5", impactColor)}>
+                            {ImpactIcon && <ImpactIcon className="w-4 h-4" strokeWidth={2.5} />}
+                            {item.pct > 0 ? '+' : ''}{item.pct.toFixed(1)}%
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </motion.div>
         </div>
 
@@ -155,81 +137,81 @@ export function Analytics() {
         <div className="space-y-6">
           
           {/* Projected Savings */}
-          <motion.div {...fadeUp(0.35)}>
-            <Card className="border-accent/20 bg-accent/[0.02] shadow-[0_0_30px_rgba(245,166,35,0.05)]">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm text-accent flex items-center">
+          <motion.div {...fadeUp(0.5)}>
+            <div className="bg-[#181F2B] rounded-2xl border border-amber-400/20 shadow-[0_0_30px_rgba(251,191,36,0.05)] overflow-hidden relative">
+              <div className="absolute inset-0 bg-gradient-to-br from-amber-400/10 to-transparent pointer-events-none" />
+              <div className="p-6 relative z-10">
+                <h2 className="text-[13px] font-bold text-amber-400 flex items-center tracking-wide uppercase mb-4">
                   <CheckCircle2 className="w-4 h-4 mr-2" />
                   Projected Monthly Savings
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-baseline gap-2 mb-1">
-                  <span className="text-4xl font-bold font-mono text-white">$10,248</span>
-                  <span className="text-sm font-medium text-text-muted">.00</span>
+                </h2>
+                
+                <div className="flex items-baseline gap-1.5 mb-2">
+                  <span className="text-[40px] font-bold font-mono text-white tracking-tighter leading-none">₹8,50,584</span>
+                  <span className="text-sm font-medium text-white/50">.00</span>
                 </div>
-                <p className="text-xs text-white/60 mb-5 leading-relaxed">
+                <p className="text-[11px] text-white/50 mb-6 leading-relaxed font-medium pr-4">
                   Based on trailing 15-day autonomous optimization rates and predictive forward weather modeling.
                 </p>
                 
-                <div className="space-y-3">
+                <div className="space-y-5">
                   <div>
-                    <div className="flex justify-between text-xs mb-1.5">
-                      <span className="text-text-muted">Confidence Score</span>
-                      <span className="font-mono text-success font-medium">92%</span>
+                    <div className="flex justify-between text-[11px] mb-2 font-bold tracking-wide">
+                      <span className="text-white/50 uppercase">Confidence Score</span>
+                      <span className="font-mono text-emerald-400">92%</span>
                     </div>
-                    <div className="h-1.5 w-full bg-background rounded-full overflow-hidden">
-                      <div className="h-full bg-success rounded-full" style={{ width: '92%' }}></div>
+                    <div className="h-2 w-full bg-black/40 rounded-full overflow-hidden shadow-inner">
+                      <div className="h-full bg-emerald-400 rounded-full shadow-[0_0_8px_#34D399]" style={{ width: '92%' }}></div>
                     </div>
                   </div>
                   <div>
-                    <div className="flex justify-between text-xs mb-1.5">
-                      <span className="text-text-muted">Energy Reduction</span>
-                      <span className="font-mono text-accent font-medium">~24%</span>
+                    <div className="flex justify-between text-[11px] mb-2 font-bold tracking-wide">
+                      <span className="text-white/50 uppercase">Energy Reduction</span>
+                      <span className="font-mono text-amber-400">~24%</span>
                     </div>
-                    <div className="h-1.5 w-full bg-background rounded-full overflow-hidden">
-                      <div className="h-full bg-accent rounded-full" style={{ width: '24%' }}></div>
+                    <div className="h-2 w-full bg-black/40 rounded-full overflow-hidden shadow-inner">
+                      <div className="h-full bg-amber-400 rounded-full shadow-[0_0_8px_#FCD34D]" style={{ width: '24%' }}></div>
                     </div>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+            </div>
           </motion.div>
 
           {/* Savings Trend Sparkline */}
-          <motion.div {...fadeUp(0.45)}>
-            <Card className="border-white/[0.08]">
-              <CardHeader className="pb-0 border-none">
-                <CardTitle className="text-sm text-text-muted uppercase tracking-widest">Cumulative Savings Trend</CardTitle>
-              </CardHeader>
-              <CardContent className="p-0 mt-4">
-                <div className="h-[140px] w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={trendData} margin={{ top: 5, right: 0, left: 0, bottom: 0 }}>
-                      <defs>
-                        <linearGradient id="trendColor" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#F5A623" stopOpacity={0.3}/>
-                          <stop offset="95%" stopColor="#F5A623" stopOpacity={0}/>
-                        </linearGradient>
-                      </defs>
-                      <Tooltip 
-                        contentStyle={{ backgroundColor: '#141A26', borderColor: 'rgba(255,255,255,0.08)', borderRadius: '8px' }}
-                        itemStyle={{ color: '#F5A623' }}
-                        labelStyle={{ display: 'none' }}
-                        formatter={(value: any) => [`$${value}`, 'Savings']}
-                      />
-                      <Area 
-                        type="monotone" 
-                        dataKey="savings" 
-                        stroke="#F5A623" 
-                        strokeWidth={2} 
-                        fill="url(#trendColor)" 
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
-              </CardContent>
-            </Card>
+          <motion.div {...fadeUp(0.6)}>
+            <div className="bg-[#181F2B] rounded-2xl border border-white/[0.05] shadow-[0_8px_30px_rgb(0,0,0,0.4)] overflow-hidden">
+              <div className="p-5 pb-0">
+                <h2 className="text-[11px] font-bold text-white/50 uppercase tracking-widest">Cumulative Savings Trend</h2>
+              </div>
+              <div className="h-[150px] w-full mt-4">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={trendData} margin={{ top: 5, right: 0, left: 0, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="trendColor" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#FBBF24" stopOpacity={0.4}/>
+                        <stop offset="95%" stopColor="#FBBF24" stopOpacity={0}/>
+                      </linearGradient>
+                    </defs>
+                    <Tooltip 
+                      cursor={{ stroke: 'rgba(255,255,255,0.1)', strokeWidth: 1, strokeDasharray: '4 4' }}
+                      contentStyle={{ backgroundColor: '#1A2235', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '10px', boxShadow: '0 10px 25px rgba(0,0,0,0.5)', padding: '8px 12px' }}
+                      itemStyle={{ color: '#FBBF24', fontSize: '13px', fontWeight: 600, padding: 0 }}
+                      labelStyle={{ display: 'none' }}
+                      formatter={(value: any) => [`₹${value}`, 'Savings']}
+                    />
+                    <Area 
+                      type="monotone" 
+                      dataKey="savings" 
+                      stroke="#FBBF24" 
+                      strokeWidth={3} 
+                      fill="url(#trendColor)" 
+                      activeDot={{ r: 5, fill: '#FBBF24', stroke: '#181F2B', strokeWidth: 2 }}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
           </motion.div>
 
         </div>

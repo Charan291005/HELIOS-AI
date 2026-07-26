@@ -1,397 +1,518 @@
-import { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { 
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
-  BarChart, Bar, Cell, LineChart, Line
+  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer
 } from "recharts";
 import { 
-  ShieldCheck, BarChart2, CloudLightning, ThermometerSun, AlertTriangle, 
-  Flag, FileText, Settings, CheckCircle2, ChevronDown, TreePine
+  CheckCircle2, Brain, Activity, Target, Network, 
+  Leaf, Zap, ShieldCheck, 
+  ArrowDownRight, Users
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "../lib/utils";
+import { useSimulation } from "../context/SimulationContext";
 
-// --- Static Data ---
-const energyData = [
-  { time: '04:00', actual: 400, baseline: 500, forecast: 450 },
-  { time: '06:00', actual: 600, baseline: 700, forecast: 650 },
-  { time: '08:00', actual: 800, baseline: 900, forecast: 850 },
-  { time: '10:00', actual: 1100, baseline: 1250, forecast: 1180 },
-  { time: '12:00', actual: 1200, baseline: 1300, forecast: 1150 },
-  { time: '14:00', actual: 900, baseline: 1100, forecast: 950 },
-  { time: '16:00', actual: 700, baseline: 800, forecast: 750 },
-  { time: '18:00', actual: 500, baseline: 550, forecast: 500 },
-];
-
-const barData = [
-  { month: 'Jan', value: 500 },
-  { month: 'Feb', value: 700 },
-  { month: 'Mar', value: 950 },
-  { month: 'Apr', value: 1300 },
-  { month: 'May', value: 1600 },
-  { month: 'Jun', value: 950 },
-];
-
-const sparklineData = [
-  { val: 10 }, { val: 12 }, { val: 11 }, { val: 14 }, { val: 18 }, { val: 15 }, { val: 17 }, { val: 19 }, { val: 21 }, { val: 20 }, { val: 24 }, { val: 22 }
-];
-
-// --- Custom Components ---
-
-const CardContainer = ({ children, className }: any) => (
-  <div className={cn("bg-[#181F2B] rounded-xl border border-white/[0.03] shadow-lg flex flex-col relative overflow-hidden", className)}>
-    {children}
-  </div>
-);
-
-const CardHeader = ({ title, icon: Icon, iconBg, iconColor }: any) => (
-  <div className="flex items-center justify-between w-full px-4 pt-4 pb-2 z-10 relative">
-    <div className="flex items-center gap-1.5">
-      <h3 className="text-[13px] font-semibold text-white/90">{title}</h3>
-      <div className="w-3 h-3 rounded-full border border-white/20 flex items-center justify-center text-[8px] text-white/40 cursor-help">i</div>
-    </div>
-    <div className={cn("w-7 h-7 rounded flex items-center justify-center", iconBg)}>
-      <Icon className={cn("w-3.5 h-3.5", iconColor)} />
-    </div>
-  </div>
-);
-
-const RadialGauge = ({ value, color, format = (v: number) => v.toString() }: any) => {
-  const radius = 60;
-  const stroke = 12;
-  const normalizedRadius = radius - stroke / 2;
-  const circumference = normalizedRadius * 2 * Math.PI;
-  const arcLength = circumference * 0.75; 
-  const gap = circumference * 0.25;
-  const strokeDashoffset = circumference - ((value / 100) * arcLength);
-
-  return (
-    <div className="relative flex flex-col items-center justify-center flex-1 w-full">
-      <svg height={radius * 2} width={radius * 2} className="relative z-10 overflow-visible">
-        <g transform={`rotate(135 ${radius} ${radius})`}>
-          {/* Background Track */}
-          <circle
-            stroke="rgba(255,255,255,0.05)"
-            fill="transparent"
-            strokeWidth={stroke}
-            strokeDasharray={`${arcLength} ${gap}`}
-            r={normalizedRadius}
-            cx={radius}
-            cy={radius}
-            strokeLinecap="round"
-          />
-          {/* Active Track */}
-          <motion.circle
-            stroke={color}
-            fill="transparent"
-            strokeWidth={stroke}
-            strokeDasharray={circumference}
-            initial={{ strokeDashoffset: circumference }}
-            animate={{ strokeDashoffset: strokeDashoffset + gap }}
-            transition={{ duration: 1.5, ease: "easeOut" }}
-            r={normalizedRadius}
-            cx={radius}
-            cy={radius}
-            strokeLinecap="round"
-          />
-        </g>
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center mt-2">
-        <span className="text-3xl font-bold font-sans tracking-tight text-white">{format(value)}</span>
-      </div>
-    </div>
-  );
+// ============================================================================
+// THEME & STYLES (Strict Honeywell Forge spec)
+// ============================================================================
+const theme = {
+  bg: "bg-[#0B0F17]",
+  card: "bg-[#141A26]",
+  border: "border-[#242D3A]",
+  accent: "text-[#F5A623]",
+  accentBg: "bg-[#F5A623]",
+  success: "text-[#37D67A]",
+  successBg: "bg-[#37D67A]",
+  info: "text-[#2EA8FF]",
+  infoBg: "bg-[#2EA8FF]",
+  warning: "text-[#FFC107]",
+  danger: "text-[#FF5C5C]",
+  textPrimary: "text-white",
+  textSecondary: "text-gray-400"
 };
 
-// --- Main Dashboard ---
+// ============================================================================
+// REUSABLE COMPONENTS
+// ============================================================================
+
+const Card = ({ children, className, delay = 0 }: { children: React.ReactNode, className?: string, delay?: number }) => (
+  <motion.div 
+    initial={{ opacity: 0, y: 15 }}
+    animate={{ opacity: 1, y: 0 }}
+    transition={{ duration: 0.3, delay, ease: "easeOut" }}
+    className={cn(
+      theme.card, theme.border, 
+      "border rounded-xl flex flex-col relative transition-shadow hover:shadow-[0_8px_30px_rgba(0,0,0,0.5)]", 
+      className
+    )}
+  >
+    {children}
+  </motion.div>
+);
+
+const Indicator = ({ status = 'online' }: { status?: 'online'|'offline'|'warning' }) => (
+  <div className={cn(
+    "w-2 h-2 rounded-full",
+    status === 'online' ? "bg-[#37D67A]" : status === 'warning' ? "bg-[#FFC107]" : "bg-[#FF5C5C]"
+  )} />
+);
+
+// ============================================================================
+// MAIN DASHBOARD PAGE
+// ============================================================================
 
 export function Dashboard() {
-  const [events] = useState([
-    { id: 1, type: 'warning', msg: 'Find predicted Demand Charge at 8:14 am 33 hour wish in ago', source: 'Priority Level · Optimate · Links', time: '10h ago', icon: AlertTriangle, color: 'text-success', bg: 'bg-success/10 border-success/20' },
-    { id: 2, type: 'error', msg: 'Find Demand Charge avoiding: - 1 stierity 3 kincs', source: 'Optimate · Links', time: '10h ago', icon: FileText, color: 'text-danger', bg: 'bg-danger/10 border-danger/20' },
-    { id: 3, type: 'info', msg: 'Predicted Demand Charge larier than 12 min -22m time', source: 'Optimate · Links', time: '11h ago', icon: Flag, color: 'text-blue-400', bg: 'bg-blue-400/10 border-blue-400/20' },
-    { id: 4, type: 'info', msg: 'Predicted Demand Charge Avoidance 136 min', source: 'Optimate · Links', time: '12min', icon: Flag, color: 'text-blue-400', bg: 'bg-blue-400/10 border-blue-400/20' },
-    { id: 5, type: 'system', msg: 'Data autonomous energy nectivity balarized at 16 hr ago', source: 'Optimate · Links', time: '16 hr ago', icon: Settings, color: 'text-text-muted', bg: 'bg-white/5 border-white/10' },
-  ]);
+  const navigate = useNavigate();
+  const { 
+    history, energyData, pipelineStages 
+  } = useSimulation();
+  const [stageIdx, setStageIdx] = useState(0);
+
+  // Cycle pipeline stages for Mission Control
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setStageIdx(s => (s + 1) % pipelineStages.length);
+    }, 1200);
+    return () => clearInterval(timer);
+  }, [pipelineStages.length]);
+
+  const latestDecision = history[0];
 
   return (
-    <div className="min-h-screen bg-[#0F151E] text-white p-5 lg:p-8 font-sans pb-24">
+    <div className={cn("min-h-screen p-5 lg:p-8 font-sans pb-24", theme.bg)}>
       
-      {/* Top Header matching reference */}
-      <div className="flex justify-between items-start mb-6">
-        <div>
-          <h1 className="text-xl font-bold text-white tracking-tight mb-1">Overview Dashboard</h1>
-          <p className="text-xs text-white/50">Autonemizaing recoseiting and autonomous ovesisles.</p>
-        </div>
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2 bg-[#181F2B] px-3 py-1.5 rounded-full border border-white/5 shadow-sm">
-            <div className="w-1.5 h-1.5 rounded-full bg-success shadow-[0_0_6px_#34D399] animate-pulse" />
-            <span className="text-[10px] uppercase font-bold tracking-wider text-success">Running Prediction</span>
-          </div>
-          <span className="text-[10px] text-white/40">Dgiie 8tn § 23% | Ktur am</span>
-        </div>
-      </div>
-
-      {/* Row 1: 4 Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5 mb-5">
-        
-        {/* System Health */}
-        <CardContainer className="min-h-[240px]">
-          <CardHeader title="System Health" icon={ShieldCheck} iconBg="bg-success/10 border border-success/20" iconColor="text-success" />
-          <div className="flex-1 flex flex-col relative pb-4">
-            <RadialGauge value={99.9} format={(v: number) => `${v}%`} color="#34D399" />
-            <div className="absolute bottom-0 left-0 w-full h-[50px] opacity-40">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={sparklineData}>
-                  <Line type="monotone" dataKey="val" stroke="#34D399" strokeWidth={2} dot={false} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-        </CardContainer>
-
-        {/* Energy Saved */}
-        <CardContainer className="min-h-[240px]">
-          <CardHeader title="Energy Saved" icon={BarChart2} iconBg="bg-success/10 border border-success/20" iconColor="text-success" />
-          <div className="flex-1 flex flex-col px-5 pb-5">
-            <div className="flex-1 w-full min-h-0">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={barData} margin={{ top: 10, right: 0, left: -25, bottom: 0 }}>
-                  <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{fill: 'rgba(255,255,255,0.4)', fontSize: 10}} dy={10} />
-                  <YAxis axisLine={false} tickLine={false} tick={{fill: 'rgba(255,255,255,0.4)', fontSize: 10}} width={35} />
-                  <Bar dataKey="value" radius={[2, 2, 0, 0]} barSize={14}>
-                    {barData.map((_, index) => (
-                      <Cell key={`cell-${index}`} fill={index > 3 ? "#FCD34D" : "#34D399"} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-            <div className="flex justify-between items-end mt-4">
+      {/* ========================================================= */}
+      {/* SECTION 1: MISSION CONTROL HEADER                         */}
+      {/* ========================================================= */}
+      <Card delay={0} className="p-6 mb-6">
+        <div className="flex flex-col xl:flex-row justify-between gap-8">
+          
+          {/* Left: Branding & Objectives */}
+          <div className="flex-1">
+            <h1 className="text-2xl font-bold tracking-tight text-white mb-1 flex items-center gap-3">
+              HELIOS AI 
+              <span className="text-[10px] font-bold text-[#F5A623] bg-[#F5A623]/10 px-2 py-0.5 rounded border border-[#F5A623]/20 uppercase tracking-widest">
+                Autonomous Building Intelligence
+              </span>
+            </h1>
+            
+            <div className="mt-6 flex flex-col md:flex-row gap-8">
               <div>
-                <div className="text-2xl font-bold text-white tracking-tight">126.8 <span className="text-sm font-normal text-white/70">kWh</span></div>
-                <div className="text-[10px] text-white/50 flex items-center gap-1 mt-0.5">Energy Saved <div className="w-3 h-3 rounded-full border border-white/20 flex items-center justify-center text-[8px] text-white/40 cursor-help">i</div></div>
+                <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-widest mb-2 block">Current Objective</span>
+                <div className="flex flex-col gap-2 text-sm text-gray-300">
+                  <span className="flex items-center gap-2"><Indicator status="online"/> Reduce Energy Consumption</span>
+                  <span className="flex items-center gap-2"><Indicator status="online"/> Maintain Thermal Comfort</span>
+                  <span className="flex items-center gap-2"><Indicator status="online"/> Minimize Carbon Emissions</span>
+                </div>
               </div>
-              <span className="text-xs font-bold text-[#34D399]">+ 18.5% YoY</span>
-            </div>
-          </div>
-        </CardContainer>
 
-        {/* CO2 Reduction */}
-        <CardContainer className="min-h-[240px]">
-          <CardHeader title="CO₂ Reduction" icon={CloudLightning} iconBg="bg-[#FCD34D]/10 border border-[#FCD34D]/20" iconColor="text-[#FCD34D]" />
-          <div className="flex-1 flex flex-col items-center justify-between px-5 pb-5">
-            <div className="flex-1 w-full flex items-center justify-center pt-2">
-              <div className="relative w-32 h-24 flex items-end justify-center">
-                <div className="w-5 h-16 bg-[#FCD34D]/10 rounded-sm" />
-                <div className="absolute w-24 h-24 bg-[#34D399]/10 rounded-full blur-xl top-0" />
-                <TreePine className="absolute top-0 text-[#34D399] w-24 h-24 opacity-90 drop-shadow-lg" strokeWidth={1.5} />
+              <div className="hidden md:block w-px bg-[#242D3A]" />
+
+              {/* Service Status */}
+              <div>
+                <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-widest mb-2 block">Service Status</span>
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-2 text-sm">
+                  {[
+                    { name: "EnergyPlus", uptime: "99.99%" },
+                    { name: "LLM Orchestrator", uptime: "99.95%" },
+                    { name: "FastAPI", uptime: "99.99%" },
+                    { name: "MCP Server", uptime: "99.90%" },
+                    { name: "Prediction Engine", uptime: "99.98%" },
+                    { name: "Decision Engine", uptime: "100%" }
+                  ].map(srv => (
+                    <div key={srv.name} className="flex items-center justify-between gap-4 group relative cursor-default">
+                      <span className="flex items-center gap-2 text-gray-300"><Indicator status="online"/> {srv.name}</span>
+                      {/* Tooltip */}
+                      <div className="absolute bottom-full left-0 mb-1 hidden group-hover:block bg-[#1A2235] border border-[#242D3A] text-xs px-2 py-1 rounded shadow-lg z-50">
+                        Uptime: {srv.uptime}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
-            <div className="w-full mt-2">
-              <div className="text-2xl font-bold text-white tracking-tight">2.06 <span className="text-sm font-normal text-white/70">g/CO2/sqft</span></div>
-              <div className="text-[10px] text-white/50 mt-0.5">Carbon Tree</div>
+          </div>
+
+          {/* Right: AI Pipeline */}
+          <div className="w-full xl:w-[45%] bg-[#0B0F17] rounded-lg p-5 border border-[#242D3A] flex flex-col justify-center">
+            <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-widest mb-4 block">Current AI Stage</span>
+            <div className="flex justify-between items-center relative">
+              <div className="absolute top-1/2 left-[5%] right-[5%] h-px bg-[#242D3A] -translate-y-1/2 z-0" />
+              
+              {[
+                { label: "Sensors", time: "12ms" },
+                { label: "Context", time: "45ms" },
+                { label: "Planning", time: "280ms" },
+                { label: "Prediction", time: "160ms" },
+                { label: "Safety", time: "70ms" },
+                { label: "Execution", time: "15ms" },
+                { label: "Feedback", time: "18ms" }
+              ].map((stage, idx) => {
+                const isActive = idx === stageIdx;
+                const isPast = idx < stageIdx;
+                return (
+                  <div key={stage.label} className="relative z-10 flex flex-col items-center group">
+                    <motion.div 
+                      layout
+                      className={cn(
+                        "w-3 h-3 rounded-full flex items-center justify-center transition-colors duration-200 border-2",
+                        isActive ? "bg-[#2EA8FF] border-[#2EA8FF]" : (isPast ? "bg-[#37D67A] border-[#37D67A]" : "bg-[#0B0F17] border-[#242D3A]")
+                      )}
+                    />
+                    <span className={cn(
+                      "text-[10px] font-semibold mt-2 absolute top-4 whitespace-nowrap transition-colors",
+                      isActive ? "text-[#2EA8FF]" : (isPast ? "text-gray-400" : "text-gray-600")
+                    )}>
+                      {stage.label}
+                    </span>
+                    {isActive && (
+                      <span className="text-[9px] font-mono text-gray-400 absolute top-8 whitespace-nowrap">{stage.time}</span>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+            <div className="mt-8 text-right">
+              <span className="text-[10px] font-mono text-gray-500 uppercase tracking-widest">Loop Time: <span className="text-[#37D67A] font-bold">1.2 sec</span></span>
             </div>
           </div>
-        </CardContainer>
+
+        </div>
+      </Card>
+
+      {/* ========================================================= */}
+      {/* SECTION 2: EXECUTIVE KPI CARDS                            */}
+      {/* ========================================================= */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 mb-6">
+        
+        {/* Energy Saved */}
+        <Card delay={0.1} className="p-5 flex flex-col justify-between h-44">
+          <div className="flex justify-between items-start mb-2">
+            <span className="text-xs font-semibold text-gray-400 uppercase tracking-widest">Energy Saved</span>
+            <span className="text-xs font-medium text-[#37D67A] flex items-center"><ArrowDownRight className="w-3 h-3 mr-1"/> 14.8%</span>
+          </div>
+          <div className="flex items-baseline gap-1">
+            <span className="text-3xl font-bold text-white tracking-tight">126.8</span>
+            <span className="text-sm text-gray-500 font-medium">kWh</span>
+          </div>
+          <div className="mt-auto space-y-1.5 border-t border-[#242D3A] pt-3">
+            <div className="flex justify-between text-xs">
+              <span className="text-gray-500">Estimated Cost Saved</span>
+              <span className="text-white font-mono font-medium">₹15,106 Today</span>
+            </div>
+            <div className="flex justify-between text-xs">
+              <span className="text-gray-500">Confidence</span>
+              <span className="text-[#37D67A] font-mono font-medium">98%</span>
+            </div>
+          </div>
+        </Card>
 
         {/* Comfort Score */}
-        <CardContainer className="min-h-[240px]">
-          <CardHeader title="Comfort Score" icon={ThermometerSun} iconBg="bg-[#FCD34D]/10 border border-[#FCD34D]/20" iconColor="text-[#FCD34D]" />
-          <div className="flex-1 flex flex-col relative px-4 pb-4">
-            <RadialGauge value={94} format={(v: number) => `${v}/100`} color="#FCD34D" />
-            
-            <div className="absolute bottom-5 left-6 right-6 flex flex-col gap-1.5">
-               <div className="w-full h-1.5 rounded-full bg-gradient-to-r from-[#0EA5E9] via-[#34D399] to-[#EF4444] relative shadow-[inset_0_1px_2px_rgba(0,0,0,0.5)]">
-                 <div className="absolute top-1/2 -translate-y-1/2 right-[6%] w-3 h-3 rounded-full bg-white shadow-md border border-black/10" />
-                 <div className="absolute -top-3 right-[6%] w-0 h-0 border-l-[4px] border-r-[4px] border-t-[5px] border-transparent border-t-white" />
-               </div>
-               <div className="flex justify-between text-[8px] text-white/40 px-1 font-mono tracking-tighter">
-                 <span>-15</span>
-                 <span>75</span>
-                 <span>80</span>
-                 <span>85</span>
-                 <span>90</span>
-                 <span>94</span>
-                 <span>100</span>
-               </div>
-               <div className="text-center text-[10px] text-white/50 mt-0.5">Thermal Comfort</div>
+        <Card delay={0.2} className="p-5 flex flex-col justify-between h-44">
+          <div className="flex justify-between items-start mb-2">
+            <span className="text-xs font-semibold text-gray-400 uppercase tracking-widest">Comfort Score</span>
+            <span className="text-[10px] bg-[#37D67A]/10 text-[#37D67A] px-1.5 py-0.5 rounded border border-[#37D67A]/20 uppercase">Optimal</span>
+          </div>
+          <div className="flex items-baseline gap-1">
+            <span className="text-3xl font-bold text-white tracking-tight">94</span>
+            <span className="text-sm text-gray-500 font-medium">/ 100</span>
+          </div>
+          <div className="mt-auto space-y-1.5 border-t border-[#242D3A] pt-3">
+            <div className="flex justify-between text-xs">
+              <span className="text-gray-500">PMV</span>
+              <span className="text-white font-mono font-medium">0.2</span>
+            </div>
+            <div className="flex justify-between text-xs">
+              <span className="text-gray-500">Target</span>
+              <span className="text-[#37D67A] font-mono font-medium">0.0</span>
             </div>
           </div>
-        </CardContainer>
+        </Card>
+
+        {/* Carbon Reduction */}
+        <Card delay={0.3} className="p-5 flex flex-col justify-between h-44">
+          <div className="flex justify-between items-start mb-2">
+            <span className="text-xs font-semibold text-gray-400 uppercase tracking-widest">Carbon Reduction</span>
+            <span className="text-xs font-medium text-[#37D67A] flex items-center"><ArrowDownRight className="w-3 h-3 mr-1"/> 28%</span>
+          </div>
+          <div className="flex items-baseline gap-1">
+            <span className="text-3xl font-bold text-white tracking-tight">28</span>
+            <span className="text-sm text-gray-500 font-medium">%</span>
+          </div>
+          <div className="mt-auto space-y-1.5 border-t border-[#242D3A] pt-3">
+            <div className="flex justify-between text-xs">
+              <span className="text-gray-500">Equivalent to</span>
+              <span className="text-white font-mono font-medium">83 Trees</span>
+            </div>
+            <div className="flex justify-between text-xs">
+              <span className="text-gray-500">Grid Carbon Factor</span>
+              <span className="text-[#FFC107] font-mono font-medium">High</span>
+            </div>
+          </div>
+        </Card>
+
+        {/* System Health */}
+        <Card delay={0.4} className="p-5 flex flex-col justify-between h-44">
+          <div className="flex justify-between items-start mb-2">
+            <span className="text-xs font-semibold text-gray-400 uppercase tracking-widest">System Health</span>
+          </div>
+          <div className="flex flex-col gap-1.5 mt-1">
+             <div className="flex justify-between text-[11px]">
+               <span className="flex items-center gap-1.5 text-gray-300"><Indicator status="online"/> EnergyPlus</span>
+               <span className="flex items-center gap-1.5 text-gray-300"><Indicator status="online"/> LLM Core</span>
+             </div>
+             <div className="flex justify-between text-[11px]">
+               <span className="flex items-center gap-1.5 text-gray-300"><Indicator status="online"/> MCP API</span>
+             </div>
+          </div>
+          <div className="mt-auto space-y-1.5 border-t border-[#242D3A] pt-3">
+            <div className="flex justify-between text-xs">
+              <span className="text-gray-500">CPU / Mem</span>
+              <span className="text-white font-mono font-medium">24% / 4.2GB</span>
+            </div>
+            <div className="flex justify-between text-xs">
+              <span className="text-gray-500">Last Sync</span>
+              <span className="text-gray-300 font-mono font-medium">Just now</span>
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      {/* ========================================================= */}
+      {/* SECTION 3 & 4: MAIN GRID (Chart & Decision)               */}
+      {/* ========================================================= */}
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
+        
+        {/* CHART */}
+        <Card delay={0.5} className="xl:col-span-2 p-6 flex flex-col h-[500px]">
+          {/* Executive Summary above chart */}
+          <div className="flex flex-wrap items-center justify-between bg-[#0B0F17] rounded-lg border border-[#242D3A] p-3 mb-6 gap-4">
+             <span className="text-xs font-semibold text-gray-400 uppercase tracking-widest pl-2">Today's Performance</span>
+             <div className="flex gap-6 pr-2">
+               <div className="flex flex-col"><span className="text-[10px] text-gray-500 uppercase">Energy Saved</span><span className="text-sm font-bold text-[#37D67A]">14.8%</span></div>
+               <div className="flex flex-col"><span className="text-[10px] text-gray-500 uppercase">Comfort Maintained</span><span className="text-sm font-bold text-[#2EA8FF]">95%</span></div>
+               <div className="flex flex-col"><span className="text-[10px] text-gray-500 uppercase">Carbon Reduced</span><span className="text-sm font-bold text-white">22%</span></div>
+               <div className="flex flex-col"><span className="text-[10px] text-gray-500 uppercase">Est. Savings</span><span className="text-sm font-bold text-[#F5A623]">₹15,106</span></div>
+             </div>
+          </div>
+
+          <div className="flex-1 relative w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={energyData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="colorActual" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#2EA8FF" stopOpacity={0.2}/>
+                    <stop offset="95%" stopColor="#2EA8FF" stopOpacity={0}/>
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#242D3A" vertical={false} />
+                <XAxis dataKey="time" stroke="#4B5563" tick={{fill: '#9CA3AF', fontSize: 11}} tickLine={false} axisLine={false} dy={10} />
+                <YAxis stroke="#4B5563" tick={{fill: '#9CA3AF', fontSize: 11}} tickLine={false} axisLine={false} dx={-15} />
+                <RechartsTooltip 
+                  cursor={{ stroke: '#4B5563', strokeWidth: 1, strokeDasharray: '4 4' }}
+                  contentStyle={{ backgroundColor: '#141A26', border: '1px solid #242D3A', color: '#fff', borderRadius: '8px' }}
+                  itemStyle={{ fontSize: '12px', padding: '2px 0' }}
+                  labelStyle={{ color: '#9CA3AF', fontSize: '11px', marginBottom: '4px' }}
+                />
+                
+                {/* Visualizing Future vs Past */}
+                <Area type="stepAfter" dataKey="forecast" stroke="none" fill="#0B0F17" fillOpacity={0.5} />
+                
+                <Area type="monotone" dataKey="baseline" stroke="#6B7280" strokeWidth={1} strokeDasharray="4 4" fill="transparent" />
+                <Area type="monotone" dataKey="actual" stroke="#2EA8FF" strokeWidth={2} fillOpacity={1} fill="url(#colorActual)" activeDot={{ r: 4, fill: '#2EA8FF', stroke: '#141A26', strokeWidth: 2 }} />
+                <Area type="monotone" dataKey="forecast" stroke="#F5A623" strokeWidth={2} strokeDasharray="3 3" fillOpacity={0} activeDot={{ r: 4, fill: '#F5A623', stroke: '#141A26', strokeWidth: 2 }} />
+              </AreaChart>
+            </ResponsiveContainer>
+
+            {/* Time Marker Overlays */}
+            <div className="absolute top-0 bottom-[30px] left-[60%] border-l border-dashed border-[#F5A623] pointer-events-none z-10 flex flex-col justify-between py-2">
+               <span className="text-[9px] bg-[#F5A623] text-[#141A26] font-bold px-1.5 py-0.5 rounded-r absolute top-0 -left-px whitespace-nowrap">NOW</span>
+            </div>
+            <div className="absolute top-2 right-4 text-[10px] text-gray-500 uppercase tracking-widest font-semibold text-right pointer-events-none">
+              Future Prediction Zone
+            </div>
+            <div className="absolute top-2 left-16 text-[10px] text-gray-500 uppercase tracking-widest font-semibold pointer-events-none">
+              Past Region
+            </div>
+          </div>
+        </Card>
+
+        {/* LATEST DECISION */}
+        <Card delay={0.6} className="xl:col-span-1 p-6 h-[500px] flex flex-col">
+          <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+            <Brain className="w-4 h-4 text-[#F5A623]" /> Latest Autonomous Decision
+          </h2>
+          
+          <div className="flex-1 flex flex-col gap-4 text-sm overflow-y-auto custom-scrollbar pr-2">
+            <div>
+              <span className="text-[10px] text-gray-500 uppercase tracking-widest block mb-1">Problem Detected</span>
+              <p className="text-gray-200 font-medium">{latestDecision.reasoning.problem}</p>
+            </div>
+            <div>
+              <span className="text-[10px] text-gray-500 uppercase tracking-widest block mb-1">Reasoning</span>
+              <p className="text-gray-300">{latestDecision.reasoning.justification}</p>
+            </div>
+            
+            <div className="bg-[#0B0F17] border border-[#242D3A] rounded-lg p-4 mt-2">
+              <span className="text-[10px] text-gray-500 uppercase tracking-widest block mb-1">Chosen Strategy</span>
+              <p className="text-[#37D67A] font-bold text-base">{latestDecision.decision}</p>
+              
+              <div className="grid grid-cols-2 gap-y-3 mt-4 text-[11px]">
+                <div><span className="text-gray-500 block">Candidate Count</span><span className="text-gray-200 font-mono">3 Generated</span></div>
+                <div><span className="text-gray-500 block">Confidence</span><span className="text-gray-200 font-mono">{latestDecision.confidence}</span></div>
+                <div><span className="text-gray-500 block">Expected Savings</span><span className="text-gray-200 font-mono">{latestDecision.energy}</span></div>
+                <div><span className="text-gray-500 block">Comfort Impact</span><span className="text-gray-200 font-mono">{latestDecision.comfort}</span></div>
+                <div><span className="text-gray-500 block">Carbon Impact</span><span className="text-[#37D67A] font-mono">{latestDecision.carbon}</span></div>
+                <div><span className="text-gray-500 block">Execution Status</span><span className="text-[#2EA8FF] font-mono">Dispatched</span></div>
+                <div><span className="text-gray-500 block">Loop Number</span><span className="text-gray-200 font-mono">#254</span></div>
+                <div><span className="text-gray-500 block">Time Taken</span><span className="text-gray-200 font-mono">1.2s</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 pt-4 border-t border-[#242D3A]">
+            <button 
+              onClick={() => navigate('/decision-center')}
+              className="w-full py-2 bg-[#242D3A] hover:bg-[#2A364F] text-white text-xs font-semibold rounded transition-colors"
+            >
+              View All Candidate Strategies
+            </button>
+          </div>
+        </Card>
 
       </div>
 
-      {/* Row 2: Main Chart + Feed + Row 3 Mini Cards aligned perfectly */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 mb-5">
+      {/* ========================================================= */}
+      {/* SECTION 5, 6, 7: FEED, TWIN, SCORECARD                    */}
+      {/* ========================================================= */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         
-        {/* Left Column (Chart + Mini Cards) */}
-        <div className="xl:col-span-2 flex flex-col gap-5">
-          {/* Large Chart */}
-          <CardContainer className="p-6 h-[500px]">
-            <div className="flex justify-between items-start mb-6">
-              <div>
-                <h2 className="text-[15px] font-bold text-white mb-1 tracking-tight">Autonomous Energy Optimization</h2>
-                <p className="text-[11px] text-white/40">Compreteosative counten-serve analytics and analyzing.</p>
-              </div>
-              <div className="flex items-center gap-1 bg-[#1A2235] rounded-lg p-1 border border-white/5">
-                {['6h', '12h', '24h', '1W'].map((t, i) => (
-                  <button key={t} className={cn("px-3 py-1 rounded text-[11px] font-semibold transition-colors", i === 0 ? "bg-[#253041] text-white shadow-sm" : "text-white/40 hover:text-white/80")}>
-                    {t}
-                  </button>
-                ))}
-              </div>
-            </div>
-            
-            <div className="flex items-center gap-5 text-[11px] font-medium justify-center mb-6">
-              <span className="flex items-center gap-2 text-white/60"><div className="w-2 h-2 rounded-full bg-[#0EA5E9]"/> Actual Load</span>
-              <span className="flex items-center gap-2 text-white/60"><div className="w-2 h-2 rounded-full bg-white/30"/> Baseline</span>
-              <span className="flex items-center gap-2 text-[#FCD34D]"><div className="w-2 h-2 rounded-full bg-[#FCD34D]"/> AI Forecast</span>
-            </div>
-            
-            <div className="flex-1 w-full relative min-h-0">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={energyData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="colorActual" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#0EA5E9" stopOpacity={0.3}/>
-                      <stop offset="95%" stopColor="#0EA5E9" stopOpacity={0}/>
-                    </linearGradient>
-                    <linearGradient id="colorForecast" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#FCD34D" stopOpacity={0.3}/>
-                      <stop offset="95%" stopColor="#FCD34D" stopOpacity={0}/>
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
-                  <XAxis dataKey="time" stroke="rgba(255,255,255,0.15)" tick={{fill: 'rgba(255,255,255,0.3)', fontSize: 10}} tickLine={false} axisLine={false} dy={15} />
-                  <YAxis stroke="rgba(255,255,255,0.15)" tick={{fill: 'rgba(255,255,255,0.3)', fontSize: 10}} tickLine={false} axisLine={false} dx={-15} />
-                  <RechartsTooltip 
-                    contentStyle={{ backgroundColor: '#1A2235', borderColor: 'rgba(255,255,255,0.05)', color: '#fff', borderRadius: '8px', boxShadow: '0 10px 25px rgba(0,0,0,0.5)' }}
-                    itemStyle={{ fontSize: '12px', fontWeight: 600 }}
-                    labelStyle={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', marginBottom: '4px' }}
-                  />
-                  
-                  {/* Reference Area representing the "Forecast Window" overlay */}
-                  <Area type="monotone" dataKey="forecast" stroke="none" fill="#FCD34D" fillOpacity={0.03} />
-                  
-                  <Area type="monotone" dataKey="baseline" stroke="rgba(255,255,255,0.2)" strokeWidth={1.5} strokeDasharray="4 4" fill="transparent" />
-                  <Area type="monotone" dataKey="actual" stroke="#0EA5E9" strokeWidth={2.5} fillOpacity={1} fill="url(#colorActual)" />
-                  <Area type="monotone" dataKey="forecast" stroke="#FCD34D" strokeWidth={2.5} strokeDasharray="4 4" fillOpacity={1} fill="url(#colorForecast)" />
-                </AreaChart>
-              </ResponsiveContainer>
-
-              {/* Fake Tooltip Overlays matching image (hidden on small screens to prevent messy overlap) */}
-              <div className="hidden md:flex absolute top-[30%] left-[25%] bg-[#1A2235]/90 backdrop-blur-sm border border-white/10 rounded-lg p-2.5 shadow-xl z-10 flex-col min-w-[120px]">
-                <span className="text-[9px] text-white/40 mb-1 font-mono tracking-tighter">11:48 AM - 12:00 PM</span>
-                <span className="text-[11px] font-semibold text-white">Actual Data Baseline</span>
-              </div>
+        {/* FEED */}
+        <Card delay={0.7} className="xl:col-span-5 p-6 h-[350px] flex flex-col">
+          <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+             <Activity className="w-4 h-4 text-[#2EA8FF]" /> AI Intelligence Feed
+          </h2>
+          <div className="flex-1 overflow-hidden relative">
+            <div className="absolute left-3 top-2 bottom-2 w-px bg-[#242D3A] z-0" />
+            <div className="space-y-4 relative z-10 pl-8 h-full overflow-y-auto custom-scrollbar py-2">
               
-              <div className="hidden md:flex absolute top-[55%] left-[45%] bg-[#1A2235]/90 backdrop-blur-sm border border-white/10 rounded-lg p-3 shadow-xl z-10 flex-col w-[170px]">
-                <span className="text-[9px] text-white/40 mb-1 font-mono tracking-tighter">19:22 - 05:40</span>
-                <span className="text-[11px] font-semibold text-[#34D399] leading-snug">Predicted Demand Charge Avoidance</span>
-              </div>
-              
-              <div className="hidden md:flex absolute top-[25%] right-[20%] bg-[#253041]/90 backdrop-blur-sm border border-[#FCD34D]/30 rounded-lg p-2.5 shadow-xl z-10 flex-col text-center min-w-[100px]">
-                <span className="text-[9px] text-white/40 mb-1 font-mono tracking-tighter">20:38 - 11:47</span>
-                <span className="text-[10px] font-bold text-[#FCD34D] uppercase tracking-wider">AI Forecast</span>
-              </div>
-              
-              {/* Forecast Shaded Region visual (right half) */}
-              <div className="absolute top-[5%] bottom-[12%] right-[10%] w-[30%] bg-gradient-to-r from-[#FCD34D]/0 to-[#FCD34D]/10 pointer-events-none rounded-r-3xl" />
+              <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} className="relative group cursor-default">
+                <div className="absolute -left-[38px] top-0 w-6 h-6 rounded-full bg-[#141A26] border border-[#242D3A] flex items-center justify-center"><Leaf className="w-3 h-3 text-[#37D67A]"/></div>
+                <span className="text-[10px] font-mono text-gray-500 block mb-0.5">09:15</span>
+                <p className="text-xs text-gray-300">Energy reduced 11%. Comfort maintained at PMV ±0.3.</p>
+              </motion.div>
+
+              <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{delay: 0.1}} className="relative group cursor-default">
+                <div className="absolute -left-[38px] top-0 w-6 h-6 rounded-full bg-[#141A26] border border-[#242D3A] flex items-center justify-center"><Zap className="w-3 h-3 text-[#2EA8FF]"/></div>
+                <span className="text-[10px] font-mono text-gray-500 block mb-0.5">09:14</span>
+                <p className="text-xs text-gray-300">EnergyPlus translated strategy into physical HVAC setpoints.</p>
+              </motion.div>
+
+              <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{delay: 0.2}} className="relative group cursor-default">
+                <div className="absolute -left-[38px] top-0 w-6 h-6 rounded-full bg-[#141A26] border border-[#242D3A] flex items-center justify-center"><ShieldCheck className="w-3 h-3 text-[#37D67A]"/></div>
+                <span className="text-[10px] font-mono text-gray-500 block mb-0.5">09:14</span>
+                <p className="text-xs text-gray-300">Safety Validator approved Candidate B. Verified against limits.</p>
+              </motion.div>
+
+              <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{delay: 0.3}} className="relative group cursor-default">
+                <div className="absolute -left-[38px] top-0 w-6 h-6 rounded-full bg-[#141A26] border border-[#242D3A] flex items-center justify-center"><Brain className="w-3 h-3 text-[#F5A623]"/></div>
+                <span className="text-[10px] font-mono text-gray-500 block mb-0.5">09:13</span>
+                <p className="text-xs text-gray-300">Prediction Engine evaluated outcomes. LLM generated 3 strategies.</p>
+              </motion.div>
+
+              <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{delay: 0.4}} className="relative group cursor-default">
+                <div className="absolute -left-[38px] top-0 w-6 h-6 rounded-full bg-[#141A26] border border-[#242D3A] flex items-center justify-center"><Users className="w-3 h-3 text-[#FF5C5C]"/></div>
+                <span className="text-[10px] font-mono text-gray-500 block mb-0.5">09:12</span>
+                <p className="text-xs text-gray-300">Occupancy increased 21%. Heat load rapidly compounding.</p>
+              </motion.div>
+
             </div>
-          </CardContainer>
-
-          {/* Mini Cards (Row 3 Equivalent) explicitly grouped under the chart */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            <CardContainer className="p-5 flex flex-row items-center justify-between h-[90px]">
-              <div>
-                <h4 className="text-xs font-semibold text-white/40 mb-1">Users Active</h4>
-                <span className="text-[22px] font-bold text-white tracking-tight">20</span>
-              </div>
-              <div className="flex items-center mr-2">
-                <div className="flex -space-x-3">
-                  <div className="w-9 h-9 rounded-full bg-[#0EA5E9] border-2 border-[#181F2B] z-30 flex items-center justify-center text-xs font-bold shadow-sm" />
-                  <div className="w-9 h-9 rounded-full bg-[#34D399] border-2 border-[#181F2B] z-20 flex items-center justify-center text-xs font-bold shadow-sm" />
-                  <div className="w-9 h-9 rounded-full bg-[#F59E0B] border-2 border-[#181F2B] z-10 flex items-center justify-center text-xs font-bold shadow-sm" />
-                  <div className="w-9 h-9 rounded-full bg-[#253041] border-2 border-[#181F2B] z-0 flex items-center justify-center text-[10px] font-bold text-white/60 shadow-sm">+4</div>
-                </div>
-              </div>
-            </CardContainer>
-
-            <CardContainer className="p-5 flex flex-row items-center justify-between relative h-[90px]">
-              <div className="relative z-10">
-                <h4 className="text-xs font-semibold text-white/40 mb-1">Electricity Price</h4>
-                <span className="text-[22px] font-bold text-white tracking-tight">126.8 <span className="text-xs font-medium text-white/40 ml-0.5">kWh</span></span>
-              </div>
-              <div className="absolute right-0 bottom-0 top-0 w-[55%] opacity-60">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={sparklineData}>
-                    <Line type="monotone" dataKey="val" stroke="#34D399" strokeWidth={2} dot={false} isAnimationActive={false} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            </CardContainer>
           </div>
-        </div>
+        </Card>
 
-        {/* Right Column (Live Event Feed) */}
-        <div className="xl:col-span-1">
-          <CardContainer className="h-full min-h-[610px] flex flex-col">
-            <div className="p-6 pb-4 flex justify-between items-center relative z-20 bg-[#181F2B]">
-              <h2 className="text-[15px] font-bold text-white">Live Event Feed</h2>
-              <div className="flex gap-1.5">
-                <div className="w-1 h-3.5 bg-[#0EA5E9] rounded-sm opacity-80" />
-                <div className="w-1 h-3.5 bg-white/20 rounded-sm" />
-                <div className="w-1 h-3.5 bg-[#34D399] rounded-sm opacity-80" />
-                <div className="w-1 h-3.5 bg-[#EF4444] rounded-sm opacity-80" />
-              </div>
-            </div>
-            
-            {/* The list of events */}
-            <div className="flex-1 overflow-y-auto custom-scrollbar px-6 pt-2 pb-6 relative">
-              {/* Timeline Line perfectly centered on the 24px wide icons (left pad 24px + half icon 12px = 36px) */}
-              <div className="absolute left-[35.5px] top-4 bottom-8 w-px bg-white/[0.06] z-0" />
-              
-              <div className="space-y-7 relative z-10">
-                {events.map((evt) => (
-                  <div key={evt.id} className="relative flex gap-5">
-                    {/* Event Icon */}
-                    <div className={cn("w-6 h-6 rounded-[5px] flex-shrink-0 flex items-center justify-center border relative z-10 mt-0.5 shadow-sm", evt.bg)}>
-                      <evt.icon className={cn("w-3.5 h-3.5", evt.color)} strokeWidth={2.5} />
-                    </div>
-                    {/* Event Content */}
-                    <div className="flex flex-col gap-1.5 pb-2">
-                      <p className="text-[13px] font-medium text-white/90 leading-[1.4]">
-                        {evt.msg}
-                      </p>
-                      {evt.time && <span className={cn("text-[11px] font-semibold mt-1", evt.color === 'text-text-muted' ? 'text-white/40' : evt.color)}>{evt.time}</span>}
-                      <span className="text-[10px] text-white/30 font-medium tracking-wide">{evt.source}</span>
-                    </div>
+        {/* DIGITAL TWIN MINI FLOOR PLAN */}
+        <Card delay={0.8} className="xl:col-span-4 p-6 h-[350px] flex flex-col relative overflow-hidden">
+          <div className="flex justify-between items-start mb-4 relative z-10">
+            <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-widest flex items-center gap-2">
+               <Network className="w-4 h-4 text-white" /> Digital Twin Preview
+            </h2>
+          </div>
+          
+          <div className="flex-1 bg-[#0B0F17] rounded-lg border border-[#242D3A] relative p-4 flex gap-2 justify-center items-center">
+             {/* Mini Floor Plan SVG Layout */}
+             <div className="grid grid-cols-2 grid-rows-2 gap-2 w-full h-full max-w-[300px]">
+                
+                {/* Zone A (Healthy) */}
+                <div className="border border-[#37D67A]/30 bg-[#37D67A]/5 rounded flex flex-col p-2 justify-between group transition-colors hover:bg-[#37D67A]/10">
+                  <span className="text-[9px] font-bold text-[#37D67A] uppercase tracking-wider">Zone A</span>
+                  <div className="text-[10px] text-gray-400 font-mono">
+                    22.3°C<br/>45% RH<br/>400 ppm
                   </div>
-                ))}
-              </div>
-              
-              <div className="relative mt-8 flex justify-center z-10">
-                <div className="w-8 h-8 rounded-full bg-[#1A2235] border border-white/5 flex items-center justify-center shadow-md cursor-pointer hover:bg-white/5 transition-colors">
-                  <ChevronDown className="w-4 h-4 text-white/40" />
                 </div>
-              </div>
-            </div>
-            
-            {/* Bottom Status Pills */}
-            <div className="p-5 border-t border-white/[0.04] flex flex-col sm:flex-row gap-3 bg-[#1A2235]/30">
-              <div className="flex-1 bg-[#1A2235] border border-white/5 rounded-[10px] py-3 px-4 flex justify-between items-center cursor-pointer hover:bg-[#202940] transition-colors shadow-sm">
-                <span className="text-xs font-semibold text-white/70">Running Prediction</span>
-                <span className="text-[10px] bg-[#34D399]/10 text-[#34D399] px-2 py-0.5 rounded-[4px] font-bold border border-[#34D399]/20">9%</span>
-              </div>
-              <div className="flex-1 bg-[#1A2235] border border-white/5 rounded-[10px] py-3 px-4 flex justify-between items-center cursor-pointer hover:bg-[#202940] transition-colors shadow-sm">
-                <span className="text-xs font-semibold text-white/70">Optimization Status</span>
-                <div className="w-[18px] h-[18px] rounded-full bg-[#FCD34D]/20 flex items-center justify-center border border-[#FCD34D]/30">
-                  <CheckCircle2 className="w-3 h-3 text-[#FCD34D]" strokeWidth={3} />
+
+                {/* Zone B (Healthy) */}
+                <div className="border border-[#37D67A]/30 bg-[#37D67A]/5 rounded flex flex-col p-2 justify-between group transition-colors hover:bg-[#37D67A]/10">
+                  <span className="text-[9px] font-bold text-[#37D67A] uppercase tracking-wider">Zone B</span>
+                  <div className="text-[10px] text-gray-400 font-mono">
+                    22.4°C<br/>46% RH<br/>410 ppm
+                  </div>
                 </div>
-              </div>
+
+                {/* Zone C (Attention) */}
+                <div className="border border-[#FFC107]/50 bg-[#FFC107]/10 rounded flex flex-col p-2 justify-between group transition-colors hover:bg-[#FFC107]/20 relative overflow-hidden">
+                  <div className="absolute inset-0 bg-[#FFC107]/5 animate-pulse pointer-events-none" />
+                  <span className="text-[9px] font-bold text-[#FFC107] uppercase tracking-wider">Zone C</span>
+                  <div className="text-[10px] text-gray-400 font-mono">
+                    23.6°C<br/>52% RH<br/>650 ppm
+                  </div>
+                </div>
+
+                {/* Zone D (Healthy) */}
+                <div className="border border-[#37D67A]/30 bg-[#37D67A]/5 rounded flex flex-col p-2 justify-between group transition-colors hover:bg-[#37D67A]/10">
+                  <span className="text-[9px] font-bold text-[#37D67A] uppercase tracking-wider">Zone D</span>
+                  <div className="text-[10px] text-gray-400 font-mono">
+                    22.1°C<br/>44% RH<br/>390 ppm
+                  </div>
+                </div>
+
+             </div>
+          </div>
+        </Card>
+
+        {/* OPTIMIZATION SCORECARD */}
+        <Card delay={0.9} className="xl:col-span-3 p-6 h-[350px] flex flex-col bg-[#0B0F17] border-[#242D3A]">
+          <h2 className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-6 flex items-center gap-2">
+             <Target className="w-4 h-4 text-[#F5A623]" /> Executive Scorecard
+          </h2>
+          
+          <div className="flex-1 flex flex-col gap-4">
+            <div className="flex justify-between items-center border-b border-[#242D3A] pb-3">
+              <span className="text-sm text-gray-400">Optimization Cycle</span>
+              <span className="text-sm font-mono text-white">#254</span>
             </div>
-          </CardContainer>
-        </div>
+            <div className="flex justify-between items-center border-b border-[#242D3A] pb-3">
+              <span className="text-sm text-gray-400">Energy Reduction</span>
+              <span className="text-sm font-mono text-[#37D67A]">14.8%</span>
+            </div>
+            <div className="flex justify-between items-center border-b border-[#242D3A] pb-3">
+              <span className="text-sm text-gray-400">Comfort</span>
+              <span className="text-sm font-mono text-white">95%</span>
+            </div>
+            <div className="flex justify-between items-center border-b border-[#242D3A] pb-3">
+              <span className="text-sm text-gray-400">Carbon</span>
+              <span className="text-sm font-mono text-white">22%</span>
+            </div>
+            <div className="flex justify-between items-center border-b border-[#242D3A] pb-3">
+              <span className="text-sm text-gray-400">Cost Saved</span>
+              <span className="text-sm font-mono text-[#F5A623]">₹15,106</span>
+            </div>
+            <div className="flex justify-between items-center mt-auto bg-[#141A26] p-3 rounded-lg border border-[#242D3A]">
+              <span className="text-xs font-semibold text-gray-400 uppercase tracking-widest">Loop Status</span>
+              <span className="text-xs font-bold text-[#37D67A] uppercase tracking-widest flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4"/> SUCCESS</span>
+            </div>
+          </div>
+        </Card>
+
       </div>
 
     </div>

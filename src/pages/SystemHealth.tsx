@@ -1,39 +1,15 @@
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { 
-  Activity, Server, Cpu, Database, Network, Brain, ShieldAlert,
-  TerminalSquare, LayoutDashboard, CheckCircle2
+  Activity, Server, Cpu, Database, Network,
+  CheckCircle2
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/Card";
-import { Badge } from "../components/ui/Badge";
 import { cn } from "../lib/utils";
-
-// --- Mock Data ---
-
-type Subsystem = {
-  id: string;
-  name: string;
-  icon: any;
-  status: 'operational' | 'degraded' | 'offline';
-  uptime: string;
-  latency: number; // base latency in ms
-  errorRate: number; // percentage
-  lastEvent: string;
-};
-
-const INITIAL_SUBSYSTEMS: Subsystem[] = [
-  { id: "eplus", name: "EnergyPlus Core", icon: Database, status: "operational", uptime: "99.99%", latency: 120, errorRate: 0.01, lastEvent: "Sim batch complete" },
-  { id: "llm", name: "LLM Orchestrator", icon: Brain, status: "operational", uptime: "99.95%", latency: 850, errorRate: 0.15, lastEvent: "Strategy compiled" },
-  { id: "fastapi", name: "FastAPI Gateway", icon: Server, status: "operational", uptime: "99.99%", latency: 15, errorRate: 0.00, lastEvent: "Token validated" },
-  { id: "mcp", name: "MCP Protocol", icon: Network, status: "operational", uptime: "99.99%", latency: 8, errorRate: 0.00, lastEvent: "Tool call invoked" },
-  { id: "sensors", name: "Sensor Ingress", icon: Activity, status: "degraded", uptime: "98.50%", latency: 45, errorRate: 1.20, lastEvent: "Packet loss on Node 4" },
-  { id: "pred", name: "Prediction Engine", icon: Cpu, status: "operational", uptime: "99.90%", latency: 180, errorRate: 0.05, lastEvent: "Forward pass OK" },
-  { id: "safety", name: "Safety Guardian", icon: ShieldAlert, status: "operational", uptime: "100.0%", latency: 2, errorRate: 0.00, lastEvent: "Bounds check OK" },
-  { id: "dash", name: "Client Dashboard", icon: LayoutDashboard, status: "operational", uptime: "99.99%", latency: 35, errorRate: 0.02, lastEvent: "WSS heartbeat OK" },
-  { id: "exec", name: "Execution Layer", icon: TerminalSquare, status: "operational", uptime: "99.99%", latency: 110, errorRate: 0.01, lastEvent: "Setpoint written" },
-];
+import { useSimulation } from "../context/SimulationContext";
 
 export function SystemHealth() {
+  const { subsystems } = useSimulation();
+  
   const [hardware, setHardware] = useState({
     cpu: 42,
     mem: 68,
@@ -42,156 +18,154 @@ export function SystemHealth() {
     simSpeed: 24.0
   });
 
-  const [subsystems, setSubsystems] = useState(INITIAL_SUBSYSTEMS);
-
-  // Tick the hardware metrics to simulate a live diagnostic dashboard
   useEffect(() => {
     const timer = setInterval(() => {
       setHardware(prev => ({
-        cpu: Math.max(10, Math.min(95, prev.cpu + (Math.random() * 10 - 5))),
+        cpu: Math.max(10, Math.min(100, prev.cpu + (Math.random() * 10 - 5))),
         mem: Math.max(20, Math.min(90, prev.mem + (Math.random() * 2 - 1))),
         netIn: Math.max(0.1, prev.netIn + (Math.random() * 0.4 - 0.2)),
         netOut: Math.max(0.1, prev.netOut + (Math.random() * 0.8 - 0.4)),
         simSpeed: +(24.0 + (Math.random() * 0.4 - 0.2)).toFixed(1)
       }));
-
-      setSubsystems(prev => prev.map(sub => ({
-        ...sub,
-        latency: Math.max(1, Math.floor(sub.latency + (Math.random() * (sub.latency * 0.1) - (sub.latency * 0.05))))
-      })));
     }, 1500);
     return () => clearInterval(timer);
   }, []);
 
+  const fadeUp = (delay: number) => ({
+    initial: { opacity: 0, y: 20 },
+    animate: { opacity: 1, y: 0 },
+    transition: { delay, duration: 0.5, ease: [0.22, 1, 0.36, 1] as const }
+  });
+
   return (
-    <div className="p-5 lg:p-6 space-y-6 max-w-[1400px] mx-auto pb-16">
+    <div className="p-5 lg:p-6 space-y-6 max-w-[1400px] mx-auto pb-16 selection:bg-sky-500/30">
       
       {/* Page Header */}
-      <div className="page-header shrink-0">
+      <motion.div {...fadeUp(0)} className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shrink-0">
         <div>
-          <h1>System Diagnostics</h1>
-          <p>Real-time infrastructure health and hardware telemetry.</p>
+          <h1 className="text-2xl font-bold text-white tracking-tight mb-1">System Diagnostics</h1>
+          <p className="text-sm text-white/50">Real-time infrastructure health and hardware telemetry.</p>
         </div>
         <div className="flex items-center gap-3">
-          <Badge variant="outline" className="border-success/30 text-success px-2.5 py-1">
-            <CheckCircle2 className="h-3 w-3 mr-1.5 inline" strokeWidth={2} />
-            ALL SYSTEMS NOMINAL
-          </Badge>
+          <div className="flex items-center gap-2 bg-[#181F2B] px-3.5 py-2 rounded-full border border-white/5 shadow-sm">
+            <CheckCircle2 className="h-4 w-4 text-emerald-400" strokeWidth={2} />
+            <span className="text-[11px] uppercase font-bold tracking-wider text-emerald-400">All Systems Nominal</span>
+          </div>
         </div>
-      </div>
+      </motion.div>
 
       {/* Hardware Telemetry Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Card className="border-white/[0.08] bg-surface/50 overflow-hidden relative group">
-          <div className="absolute inset-0 bg-gradient-to-b from-blue-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-          <CardContent className="p-4">
-            <p className="text-2xs font-semibold text-text-muted uppercase tracking-widest mb-2 flex items-center">
-              <Cpu className="w-3.5 h-3.5 mr-1.5" /> CPU Load
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-5">
+        <motion.div {...fadeUp(0.1)} className="bg-[#181F2B] rounded-2xl border border-white/[0.05] shadow-[0_8px_30px_rgb(0,0,0,0.4)] overflow-hidden relative group hover:border-white/10 transition-all duration-300">
+          <div className="absolute inset-0 bg-gradient-to-b from-sky-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+          <div className="p-5">
+            <p className="text-[11px] font-semibold text-white/50 uppercase tracking-widest mb-3 flex items-center">
+              <Cpu className="w-4 h-4 mr-2 text-sky-400" /> CPU Load
             </p>
-            <div className="flex items-baseline gap-1">
-              <span className="text-2xl font-mono font-bold text-white">{hardware.cpu.toFixed(1)}</span>
-              <span className="text-xs font-mono text-text-muted">%</span>
+            <div className="flex items-baseline gap-1 mb-4">
+              <span className="text-3xl font-mono font-bold text-white tracking-tighter">{hardware.cpu.toFixed(1)}</span>
+              <span className="text-sm font-mono text-white/40">%</span>
             </div>
-            <div className="w-full h-1 bg-background mt-3 rounded-full overflow-hidden">
-              <motion.div className="h-full bg-blue-500 rounded-full" animate={{ width: `${hardware.cpu}%` }} transition={{ ease: "linear", duration: 1.5 }} />
+            <div className="w-full h-1.5 bg-black/40 rounded-full overflow-hidden shadow-inner">
+              <motion.div className="h-full bg-sky-500 rounded-full shadow-[0_0_8px_#0EA5E9]" animate={{ width: `${hardware.cpu}%` }} transition={{ ease: "linear", duration: 1.5 }} />
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </motion.div>
 
-        <Card className="border-white/[0.08] bg-surface/50 overflow-hidden relative group">
+        <motion.div {...fadeUp(0.2)} className="bg-[#181F2B] rounded-2xl border border-white/[0.05] shadow-[0_8px_30px_rgb(0,0,0,0.4)] overflow-hidden relative group hover:border-white/10 transition-all duration-300">
           <div className="absolute inset-0 bg-gradient-to-b from-purple-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-          <CardContent className="p-4">
-            <p className="text-2xs font-semibold text-text-muted uppercase tracking-widest mb-2 flex items-center">
-              <Database className="w-3.5 h-3.5 mr-1.5" /> Memory
+          <div className="p-5">
+            <p className="text-[11px] font-semibold text-white/50 uppercase tracking-widest mb-3 flex items-center">
+              <Database className="w-4 h-4 mr-2 text-purple-400" /> Memory
             </p>
-            <div className="flex items-baseline gap-1">
-              <span className="text-2xl font-mono font-bold text-white">{hardware.mem.toFixed(1)}</span>
-              <span className="text-xs font-mono text-text-muted">%</span>
+            <div className="flex items-baseline gap-1 mb-4">
+              <span className="text-3xl font-mono font-bold text-white tracking-tighter">{hardware.mem.toFixed(1)}</span>
+              <span className="text-sm font-mono text-white/40">%</span>
             </div>
-            <div className="w-full h-1 bg-background mt-3 rounded-full overflow-hidden">
-              <motion.div className="h-full bg-purple-500 rounded-full" animate={{ width: `${hardware.mem}%` }} transition={{ ease: "linear", duration: 1.5 }} />
+            <div className="w-full h-1.5 bg-black/40 rounded-full overflow-hidden shadow-inner">
+              <motion.div className="h-full bg-purple-500 rounded-full shadow-[0_0_8px_#A855F7]" animate={{ width: `${hardware.mem}%` }} transition={{ ease: "linear", duration: 1.5 }} />
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </motion.div>
 
-        <Card className="border-white/[0.08] bg-surface/50 overflow-hidden relative group">
-          <div className="absolute inset-0 bg-gradient-to-b from-accent/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-          <CardContent className="p-4">
-            <p className="text-2xs font-semibold text-text-muted uppercase tracking-widest mb-2 flex items-center">
-              <Network className="w-3.5 h-3.5 mr-1.5" /> Net I/O
+        <motion.div {...fadeUp(0.3)} className="bg-[#181F2B] rounded-2xl border border-white/[0.05] shadow-[0_8px_30px_rgb(0,0,0,0.4)] overflow-hidden relative group hover:border-white/10 transition-all duration-300">
+          <div className="absolute inset-0 bg-gradient-to-b from-amber-400/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+          <div className="p-5">
+            <p className="text-[11px] font-semibold text-white/50 uppercase tracking-widest mb-3 flex items-center">
+              <Network className="w-4 h-4 mr-2 text-amber-400" /> Net I/O
             </p>
-            <div className="flex items-baseline gap-2">
-              <span className="text-xl font-mono font-bold text-white">{hardware.netIn.toFixed(1)} <span className="text-xs text-text-muted font-sans">↓</span></span>
-              <span className="text-xl font-mono font-bold text-white">{hardware.netOut.toFixed(1)} <span className="text-xs text-text-muted font-sans">↑</span></span>
+            <div className="flex items-baseline justify-between mb-2">
+              <span className="text-2xl font-mono font-bold text-white tracking-tighter">{hardware.netIn.toFixed(1)} <span className="text-xs text-white/40 font-sans">↓</span></span>
+              <span className="text-2xl font-mono font-bold text-white tracking-tighter">{hardware.netOut.toFixed(1)} <span className="text-xs text-white/40 font-sans">↑</span></span>
             </div>
-            <p className="text-2xs font-mono text-text-muted mt-3">MB/s</p>
-          </CardContent>
-        </Card>
+            <p className="text-xs font-mono text-white/40 mt-1">MB/s</p>
+          </div>
+        </motion.div>
 
-        <Card className="border-white/[0.08] bg-surface/50 overflow-hidden relative group">
-          <div className="absolute inset-0 bg-gradient-to-b from-success/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-          <CardContent className="p-4">
-            <p className="text-2xs font-semibold text-text-muted uppercase tracking-widest mb-2 flex items-center">
-              <Activity className="w-3.5 h-3.5 mr-1.5" /> Sim Speed
+        <motion.div {...fadeUp(0.4)} className="bg-[#181F2B] rounded-2xl border border-white/[0.05] shadow-[0_8px_30px_rgb(0,0,0,0.4)] overflow-hidden relative group hover:border-white/10 transition-all duration-300">
+          <div className="absolute inset-0 bg-gradient-to-b from-emerald-400/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+          <div className="p-5">
+            <p className="text-[11px] font-semibold text-white/50 uppercase tracking-widest mb-3 flex items-center">
+              <Activity className="w-4 h-4 mr-2 text-emerald-400" /> Sim Speed
             </p>
-            <div className="flex items-baseline gap-1">
-              <span className="text-2xl font-mono font-bold text-white">{hardware.simSpeed.toFixed(1)}</span>
-              <span className="text-xs font-mono text-text-muted">x</span>
+            <div className="flex items-baseline gap-1 mb-2">
+              <span className="text-3xl font-mono font-bold text-white tracking-tighter">{hardware.simSpeed.toFixed(1)}</span>
+              <span className="text-sm font-mono text-white/40">x</span>
             </div>
-            <p className="text-2xs font-mono text-text-muted mt-3">Relative to Realtime</p>
-          </CardContent>
-        </Card>
+            <p className="text-xs font-medium text-white/40 mt-1">Relative to Realtime</p>
+          </div>
+        </motion.div>
       </div>
 
       {/* Subsystem Diagnostic Table */}
-      <Card className="border-white/[0.08] overflow-hidden shadow-lg">
-        <CardHeader className="bg-surface/50 border-b border-white/[0.06] py-4">
-          <CardTitle className="text-base flex items-center">
-            <Server className="w-4 h-4 mr-2 text-accent" />
-            Subsystem Status Matrix
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
+      <motion.div {...fadeUp(0.5)}>
+        <div className="bg-[#181F2B] rounded-2xl border border-white/[0.05] shadow-[0_8px_30px_rgb(0,0,0,0.4)] overflow-hidden">
+          <div className="bg-[#1A2235] border-b border-white/[0.04] p-5">
+            <h2 className="text-base font-bold text-white flex items-center tracking-tight">
+              <Server className="w-5 h-5 mr-2.5 text-sky-400" />
+              Subsystem Status Matrix
+            </h2>
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left">
-              <thead className="text-[10px] uppercase bg-white/[0.02] border-b border-white/[0.06] text-text-muted tracking-widest font-semibold">
+              <thead className="text-[11px] uppercase bg-black/20 border-b border-white/[0.04] text-white/50 tracking-widest font-semibold">
                 <tr>
-                  <th className="px-5 py-3 w-8"></th>
-                  <th className="px-5 py-3">Service</th>
-                  <th className="px-5 py-3 text-right">Uptime</th>
-                  <th className="px-5 py-3 text-right">Latency</th>
-                  <th className="px-5 py-3 text-right">Error Rate</th>
-                  <th className="px-5 py-3">Last Event Logs</th>
+                  <th className="px-6 py-4 w-8"></th>
+                  <th className="px-6 py-4">Service</th>
+                  <th className="px-6 py-4 text-right">Uptime</th>
+                  <th className="px-6 py-4 text-right">Latency</th>
+                  <th className="px-6 py-4 text-right">Error Rate</th>
+                  <th className="px-6 py-4">Last Event Logs</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.04]">
+              <tbody className="divide-y divide-white/[0.02]">
                 {subsystems.map((sub, i) => {
                   
                   const isDegraded = sub.status === 'degraded';
                   const isOffline = sub.status === 'offline';
-                  const statusColor = isOffline ? "text-danger" : (isDegraded ? "text-warning" : "text-success");
-                  const glowColor = isOffline ? "shadow-[0_0_8px_rgba(255,82,82,0.6)] bg-danger" : (isDegraded ? "shadow-[0_0_8px_rgba(255,193,7,0.6)] bg-warning" : "shadow-[0_0_8px_rgba(76,175,80,0.6)] bg-success");
+                  const statusColor = isOffline ? "text-rose-500" : (isDegraded ? "text-amber-400" : "text-emerald-400");
+                  const glowColor = isOffline ? "shadow-[0_0_8px_#F43F5E] bg-rose-500" : (isDegraded ? "shadow-[0_0_8px_#FCD34D] bg-amber-400" : "shadow-[0_0_8px_#34D399] bg-emerald-400");
 
                   return (
-                    <tr key={i} className={cn("transition-colors", isDegraded ? "bg-warning/[0.02] hover:bg-warning/[0.04]" : "hover:bg-white/[0.02]")}>
-                      <td className="px-5 py-3.5">
-                        <div className={cn("w-2 h-2 rounded-full", glowColor)} />
+                    <tr key={i} className={cn("transition-colors group", isDegraded ? "bg-amber-400/[0.02] hover:bg-amber-400/[0.05]" : "hover:bg-white/[0.02]")}>
+                      <td className="px-6 py-4">
+                        <div className={cn("w-2.5 h-2.5 rounded-full", glowColor)} />
                       </td>
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-2.5">
-                          <sub.icon className={cn("w-4 h-4", statusColor)} strokeWidth={1.5} />
-                          <span className="font-semibold text-white/90">{sub.name}</span>
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-3">
+                          <sub.icon className={cn("w-4.5 h-4.5", statusColor)} strokeWidth={2} />
+                          <span className="font-semibold text-white/90 group-hover:text-white transition-colors">{sub.name}</span>
                         </div>
                       </td>
-                      <td className="px-5 py-3.5 text-right font-mono text-white/80">{sub.uptime}</td>
-                      <td className="px-5 py-3.5 text-right font-mono text-white/80 flex items-center justify-end gap-1.5">
-                         {sub.latency} <span className="text-text-muted">ms</span>
+                      <td className="px-6 py-4 text-right font-mono text-white/70">{sub.uptime}</td>
+                      <td className="px-6 py-4 text-right font-mono text-white/70 flex items-center justify-end gap-1.5">
+                         {sub.latency} <span className="text-white/30 font-sans font-medium">ms</span>
                       </td>
-                      <td className={cn("px-5 py-3.5 text-right font-mono", sub.errorRate > 0.5 ? "text-warning" : "text-white/80")}>
+                      <td className={cn("px-6 py-4 text-right font-mono", sub.errorRate > 0.5 ? "text-amber-400 font-bold" : "text-white/70")}>
                         {sub.errorRate.toFixed(2)}%
                       </td>
-                      <td className="px-5 py-3.5 font-mono text-xs text-text-muted max-w-[200px] truncate">
-                        &gt; {sub.lastEvent}
+                      <td className="px-6 py-4 font-mono text-[11px] text-white/40 max-w-[250px] truncate">
+                        <span className="text-white/20 mr-1">&gt;</span> {sub.lastEvent}
                       </td>
                     </tr>
                   );
@@ -199,8 +173,8 @@ export function SystemHealth() {
               </tbody>
             </table>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </motion.div>
 
     </div>
   );

@@ -94,47 +94,60 @@ export function Architecture() {
     setActiveNode(prev => prev === id ? null : id);
   };
 
+  const fadeUp = {
+    initial: { opacity: 0, y: 20 },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] as const }
+  };
+
   return (
-    <div className="p-5 lg:p-6 space-y-5 max-w-[1200px] mx-auto pb-16">
-      <div className="page-header shrink-0">
+    <div className="p-5 lg:p-6 space-y-6 max-w-[1200px] mx-auto pb-16 selection:bg-sky-500/30">
+      
+      <motion.div {...fadeUp} className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shrink-0 mb-8">
         <div>
-          <h1>Engineering Architecture</h1>
-          <p>End-to-end autonomous data pipeline and control topology.</p>
+          <h1 className="text-2xl font-bold text-white tracking-tight mb-1">Engineering Architecture</h1>
+          <p className="text-sm text-white/50">End-to-end autonomous data pipeline and control topology.</p>
         </div>
-      </div>
+      </motion.div>
 
       <div className="relative pt-4 pb-12">
         {/* The Central Animated Pipeline Line */}
-        <div className="absolute left-8 lg:left-1/2 top-0 bottom-0 w-px bg-white/[0.08] -translate-x-1/2">
+        <div className="absolute left-8 lg:left-1/2 top-0 bottom-0 w-[2px] bg-white/[0.04] -translate-x-1/2 rounded-full">
           {/* Animated Packets */}
           <motion.div 
-            className="absolute top-0 w-[3px] h-[30px] rounded-full bg-accent -ml-[1px] shadow-[0_0_10px_rgba(245,166,35,0.8)]"
+            className="absolute top-0 w-[4px] h-[40px] rounded-full bg-amber-400 -ml-[1px] shadow-[0_0_15px_rgba(251,191,36,0.8)]"
             animate={{ top: ["0%", "100%"], opacity: [0, 1, 1, 0] }}
             transition={{ duration: 4, repeat: Infinity, ease: "linear" }}
           />
           <motion.div 
-            className="absolute top-0 w-[3px] h-[30px] rounded-full bg-blue-400 -ml-[1px] shadow-[0_0_10px_rgba(96,165,250,0.8)]"
+            className="absolute top-0 w-[4px] h-[30px] rounded-full bg-sky-400 -ml-[1px] shadow-[0_0_15px_rgba(56,189,248,0.8)]"
             animate={{ top: ["0%", "100%"], opacity: [0, 1, 1, 0] }}
             transition={{ duration: 3.5, repeat: Infinity, ease: "linear", delay: 1.2 }}
           />
           <motion.div 
-            className="absolute top-0 w-[3px] h-[30px] rounded-full bg-success -ml-[1px] shadow-[0_0_10px_rgba(76,175,80,0.8)]"
+            className="absolute top-0 w-[4px] h-[35px] rounded-full bg-emerald-400 -ml-[1px] shadow-[0_0_15px_rgba(52,211,153,0.8)]"
             animate={{ top: ["0%", "100%"], opacity: [0, 1, 1, 0] }}
             transition={{ duration: 5, repeat: Infinity, ease: "linear", delay: 2.5 }}
           />
         </div>
 
-        <div className="space-y-6 relative z-10">
+        <div className="space-y-8 relative z-10">
           {pipelineNodes.map((node, index) => {
             const isActive = activeNode === node.id;
             const isLeft = index % 2 === 0;
 
             return (
-              <div key={node.id} className={cn("relative flex items-start w-full group", isLeft ? "justify-end lg:justify-start" : "justify-end")}>
+              <motion.div 
+                key={node.id} 
+                initial={{ opacity: 0, x: isLeft ? -20 : 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.5, delay: index * 0.1, ease: "easeOut" }}
+                className={cn("relative flex items-start w-full group", isLeft ? "justify-end lg:justify-start" : "justify-end")}
+              >
                 
                 {/* Node Connector Dot */}
-                <div className="absolute left-8 lg:left-1/2 top-6 w-4 h-4 rounded-full bg-[#080A0F] border-[3px] border-white/[0.12] -translate-x-1/2 z-20 group-hover:border-accent/60 transition-colors duration-300 flex items-center justify-center">
-                  {isActive && <div className="w-1.5 h-1.5 bg-accent rounded-full animate-pulse" />}
+                <div className="absolute left-8 lg:left-1/2 top-6 w-5 h-5 rounded-full bg-[#0A0F17] border-[4px] border-white/[0.1] -translate-x-1/2 z-20 group-hover:border-sky-400/50 transition-colors duration-300 flex items-center justify-center shadow-lg">
+                  {isActive && <div className="w-2 h-2 bg-sky-400 rounded-full animate-pulse shadow-[0_0_8px_#38BDF8]" />}
                 </div>
 
                 {/* The Module Card */}
@@ -144,27 +157,29 @@ export function Architecture() {
                 )}>
                   <div 
                     className={cn(
-                      "bg-surface border rounded-xl overflow-hidden shadow-sm transition-all duration-300",
-                      isActive ? "border-accent/40 shadow-[0_0_20px_rgba(245,166,35,0.05)]" : "border-white/[0.08] hover:border-white/[0.15]"
+                      "bg-[#181F2B] border rounded-2xl overflow-hidden shadow-[0_8px_30px_rgb(0,0,0,0.3)] transition-all duration-300 relative group/card",
+                      isActive ? "border-sky-400/30 shadow-[0_0_20px_rgba(56,189,248,0.1)]" : "border-white/[0.05] hover:border-white/[0.15]"
                     )}
                   >
+                    <div className="absolute inset-0 bg-gradient-to-br from-white/[0.02] to-transparent opacity-0 group-hover/card:opacity-100 transition-opacity pointer-events-none" />
+
                     {/* Header (Clickable) */}
                     <div 
-                      className="p-4 flex items-center justify-between cursor-pointer select-none"
+                      className="p-5 flex items-center justify-between cursor-pointer select-none relative z-10"
                       onClick={() => toggleNode(node.id)}
                     >
-                      <div className="flex items-center gap-3">
-                        <div className={cn("p-2 rounded-lg", isActive ? "bg-accent/10" : "bg-white/[0.04]")}>
-                          <node.icon className={cn("w-5 h-5", isActive ? "text-accent" : "text-white/60")} strokeWidth={1.5} />
+                      <div className="flex items-center gap-4">
+                        <div className={cn("p-2.5 rounded-xl transition-colors", isActive ? "bg-sky-400/10 shadow-inner" : "bg-black/20 border border-white/5")}>
+                          <node.icon className={cn("w-5 h-5", isActive ? "text-sky-400" : "text-white/50")} strokeWidth={isActive ? 2 : 1.5} />
                         </div>
                         <div>
-                          <h3 className={cn("text-[15px] font-semibold tracking-tight transition-colors", isActive ? "text-white" : "text-white/80")}>
+                          <h3 className={cn("text-[15px] font-bold tracking-tight transition-colors", isActive ? "text-white" : "text-white/80")}>
                             {node.title}
                           </h3>
-                          <p className="text-2xs text-text-muted uppercase tracking-widest font-medium mt-0.5">{node.category}</p>
+                          <p className="text-[10px] text-white/40 uppercase tracking-widest font-bold mt-1">{node.category}</p>
                         </div>
                       </div>
-                      <ChevronDown className={cn("w-5 h-5 text-text-muted transition-transform duration-300", isActive && "rotate-180")} />
+                      <ChevronDown className={cn("w-5 h-5 text-white/30 transition-transform duration-300", isActive && "rotate-180 text-sky-400")} />
                     </div>
 
                     {/* Expandable Content */}
@@ -176,49 +191,49 @@ export function Architecture() {
                           exit={{ height: 0, opacity: 0 }}
                           transition={{ duration: 0.3, ease: "easeInOut" }}
                         >
-                          <div className="p-5 pt-1 border-t border-white/[0.04] bg-[#080A0F]/30 space-y-5">
+                          <div className="p-6 pt-2 border-t border-white/[0.04] bg-black/20 space-y-6 relative z-10">
                             
                             {/* Purpose */}
                             <div>
-                              <p className="text-2xs font-semibold uppercase tracking-widest text-text-muted mb-1.5">Purpose</p>
-                              <p className="text-sm text-white/80 leading-relaxed">{node.purpose}</p>
+                              <p className="text-[10px] font-bold uppercase tracking-widest text-white/40 mb-2">Purpose</p>
+                              <p className="text-[13px] text-white/70 leading-relaxed font-medium">{node.purpose}</p>
                             </div>
 
                             {/* Tech Details Grid */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                              <div className="metric-cell bg-surface/50 border border-white/[0.04]">
-                                <div className="label"><Code className="w-3 h-3 mr-1.5" /> Technology</div>
-                                <div className="value font-mono text-xs">{node.tech}</div>
+                              <div className="bg-[#1A2235] p-3 rounded-xl border border-white/5 shadow-inner flex flex-col justify-center">
+                                <div className="text-[10px] font-bold uppercase tracking-widest text-white/40 flex items-center mb-1"><Code className="w-3.5 h-3.5 mr-1.5" /> Technology</div>
+                                <div className="font-mono text-xs text-sky-400 font-semibold">{node.tech}</div>
                               </div>
-                              <div className="metric-cell bg-surface/50 border border-white/[0.04]">
-                                <div className="label"><Clock className="w-3 h-3 mr-1.5" /> Latency</div>
-                                <div className="value font-mono text-xs">{node.latency}</div>
+                              <div className="bg-[#1A2235] p-3 rounded-xl border border-white/5 shadow-inner flex flex-col justify-center">
+                                <div className="text-[10px] font-bold uppercase tracking-widest text-white/40 flex items-center mb-1"><Clock className="w-3.5 h-3.5 mr-1.5" /> Latency</div>
+                                <div className="font-mono text-xs text-emerald-400 font-semibold">{node.latency}</div>
                               </div>
-                              <div className="metric-cell bg-surface/50 border border-white/[0.04] sm:col-span-2">
-                                <div className="label"><LinkIcon className="w-3 h-3 mr-1.5" /> Connections</div>
-                                <div className="value font-mono text-xs">{node.connections}</div>
+                              <div className="bg-[#1A2235] p-3 rounded-xl border border-white/5 shadow-inner flex flex-col justify-center sm:col-span-2">
+                                <div className="text-[10px] font-bold uppercase tracking-widest text-white/40 flex items-center mb-1"><LinkIcon className="w-3.5 h-3.5 mr-1.5" /> Connections</div>
+                                <div className="font-mono text-xs text-white/70 font-semibold">{node.connections}</div>
                               </div>
                             </div>
 
                             {/* I/O Specifications */}
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-white/[0.04]">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-5 border-t border-white/[0.04]">
                               <div>
-                                <p className="text-2xs font-semibold uppercase tracking-widest text-blue-400 mb-2">Input Specification</p>
-                                <ul className="space-y-1.5">
+                                <p className="text-[10px] font-bold uppercase tracking-widest text-amber-400 mb-3">Input Specification</p>
+                                <ul className="space-y-2">
                                   {node.inputs.map((input, idx) => (
-                                    <li key={idx} className="flex items-start text-xs text-white/70">
-                                      <ArrowRight className="h-3 w-3 mr-1.5 mt-0.5 text-blue-400 shrink-0" strokeWidth={2} />
+                                    <li key={idx} className="flex items-start text-[12px] font-medium text-white/70">
+                                      <ArrowRight className="h-3.5 w-3.5 mr-2 mt-0.5 text-amber-400 shrink-0" strokeWidth={2.5} />
                                       {input}
                                     </li>
                                   ))}
                                 </ul>
                               </div>
                               <div>
-                                <p className="text-2xs font-semibold uppercase tracking-widest text-accent mb-2">Output Specification</p>
-                                <ul className="space-y-1.5">
+                                <p className="text-[10px] font-bold uppercase tracking-widest text-sky-400 mb-3">Output Specification</p>
+                                <ul className="space-y-2">
                                   {node.outputs.map((output, idx) => (
-                                    <li key={idx} className="flex items-start text-xs text-white/70">
-                                      <ArrowRight className="h-3 w-3 mr-1.5 mt-0.5 text-accent shrink-0" strokeWidth={2} />
+                                    <li key={idx} className="flex items-start text-[12px] font-medium text-white/70">
+                                      <ArrowRight className="h-3.5 w-3.5 mr-2 mt-0.5 text-sky-400 shrink-0" strokeWidth={2.5} />
                                       {output}
                                     </li>
                                   ))}
@@ -233,7 +248,7 @@ export function Architecture() {
 
                   </div>
                 </div>
-              </div>
+              </motion.div>
             );
           })}
         </div>
